@@ -414,7 +414,7 @@ static void draw_tech(void){
   txt(20,11,RGB(255,255,255),"RESEARCH TREE  ENTER:SELECT  T/ESC:CLOSE");rect(15,19,290,1,RGB(55,70,120));
   for(int i=0;i<NT;i++){int y=23+i*12;if(i==ti)rect(18,y-1,284,9,RGB(28,42,88));
     uint16_t col=G.done[i]?RGB(95,225,130):(i==G.cur)?RGB(85,225,245):(i==ti)?RGB(255,230,70):RGB(195,205,225);
-    if(TECH[i].green)snprintf(b,sizeof b,"%c%-15s R:%2d/%2d G:%2d/%2d %s",i==ti?'>':' ',TECH[i].name,G.rp_red[i],TECH[i].red,G.rp_grn[i],TECH[i].green,G.done[i]?"DONE":(i==G.cur?"ACT":""));
+    if(TECH[i].green)snprintf(b,sizeof b,"%c%-15s R:%2d/%2d G:%2d/%2d %s",i==ti?'>':' ',TECH[i].name,G.rp_red[i],TECH[i].red,G.rp_grn[i],TECH[i].green,G.done[i]?(lang?"ГОТОВО":"DONE"):(i==G.cur?(lang?"АКТИВНО":"ACT"):""));
     else snprintf(b,sizeof b,"%c%-15s R:%2d/%2d         %s",i==ti?'>':' ',TECH[i].name,G.rp_red[i],TECH[i].red,G.done[i]?"DONE":(i==G.cur?"ACT":""));
     txt(22,y+1,col,b);}
   rect(15,120,290,1,RGB(55,70,120));txt(20,124,RGB(255,215,120),TECH[ti].desc);txt(20,131,RGB(145,165,200),"PLACE LAB(7) & FEED RED/GREEN PACKS");
@@ -435,7 +435,7 @@ static void draw_inv(void){
   for(int i=1;i<NIT;i++){int col=(i-1)/6,row=(i-1)%6,x=16+col*148,y=24+row*12;
     draw_item_dot(x,y+1,i);snprintf(b,sizeof b,"%-12s %5d",ITN[i],G.inv[i]);txt(x+7,y+1,RGB(220,235,230),b);}
   rect(11,96,298,1,RGB(50,95,80));
-  snprintf(b,sizeof b,"BUILD %d:%s COST:",G.sel,BN[G.sel]);int cx=16;txt(cx,101,RGB(255,225,110),b);cx+=(int)strlen(b)*4+4;
+  if(lang)snprintf(b,sizeof b,"ПОСТРОЙКА %d:%s ЦЕНА:",G.sel,BN[G.sel]);else snprintf(b,sizeof b,"BUILD %d:%s COST:",G.sel,BN[G.sel]);int cx=16;txt(cx,101,RGB(255,225,110),b);cx+=(int)strlen(b)*4+4;
   for(int i=0;i<5;i++)if(COST[G.sel][i]){snprintf(b,sizeof b,"%d%s ",COST[G.sel][i],ITS[CI[i]]);
     txt(cx,101,G.inv[CI[i]]>=COST[G.sel][i]?RGB(130,235,160):RGB(255,105,105),b);cx+=(int)strlen(b)*4;}
   const Rec*r=&REC[G.rsel%NREC];
@@ -473,23 +473,30 @@ static void draw_map(void){
   txt(rx,112,RGB(160,185,210),"WASD/ARROWS: PAN MAP");txt(rx,121,RGB(255,225,110),"SPACE/ENTER: JUMP HERE");txt(rx,130,RGB(160,185,210),"M OR ESC: BACK TO GAME");
 }
 static void draw_sys_menu(void){
-  static const char*IT[7]={"RESUME GAME","SAVE GAME","LOAD GAME","RESEARCH (T)","WORLD MAP (M)","NEW GAME","QUIT GAME"};
-  rect(74,18,172,108,RGB(14,18,30));box(74,18,172,108,RGB(255,210,85));
-  txt(84,24,RGB(255,255,255),"SYSTEM MENU   ESC:RESUME");rect(75,32,170,1,RGB(70,80,115));
-  for(int i=0;i<7;i++){int y=37+i*12;if(i==smi)rect(80,y-1,160,9,RGB(40,52,85));
+  static const char*IT[8]={"RESUME GAME","SAVE GAME","LOAD GAME","RESEARCH (T)","WORLD MAP (M)","NEW GAME","LANGUAGE","QUIT GAME"};
+  rect(74,12,172,138,RGB(14,18,30));box(74,12,172,138,RGB(255,210,85));
+  txt(84,17,RGB(255,255,255),"SYSTEM MENU   ESC:RESUME");rect(75,25,170,1,RGB(70,80,115));
+  for(int i=0;i<8;i++){int y=29+i*14;if(i==smi)rect(80,y-1,160,9,RGB(40,52,85));
     const char*lbl=(i==5&&new_confirm)?"NEW GAME? ENTER=YES!":IT[i];
     txt(86,y+1,(i==5&&new_confirm)?RGB(255,95,95):(i==smi)?RGB(255,230,70):RGB(210,220,235),lbl);}
 }
 static void draw_help(void){
-  static const char*L[11]={
-    "MOVE: WASD / ARROWS / ; . , /","SPACE: PLACE (HOLD+MOVE = BELT LINE)","X OR DEL: REMOVE   R: ROTATE   G: PICK",
-    "1:BELT 2:MINER 3:FURN 4:ASM 5:SPLIT","6:BRIDGE 7:LAB 8:HUB 9:SILO  TAB:NEXT","E: RECIPES   Z: CRAFT   F: FEED MACHINE",
-    "T: RESEARCH  I: INVENTORY  M: WORLD MAP","P: PAUSE     ESC: SYSTEM MENU (SAVE/QUIT)",
-    "1) MINER ON IRON/COAL -> BELT -> FURNACE","2) PLATES -> HUB & ASSEMBLER -> RED/GRN","3) LAB(T) -> UNLOCK SILO(9) -> LAUNCH!"
+  static const char*EN[4][11]={
+    {"THE LAST OUTPOST","A mining colony has gone silent.","Your ship is damaged. The crew is safe,","but the outpost has no working supply line.","You are the new automation engineer.","Rebuild production, unlock the research","network and launch a rescue rocket.","Every machine matters. Every belt counts.","PAGE 1/4  STORY","UP/DOWN: PAGE   ENTER/H: CLOSE",""},
+    {"CONTROLS","WASD / ARROWS: MOVE CURSOR","SPACE / ENTER: PLACE BUILDING","HOLD SPACE + MOVE: BUILD BELT LINE","X / DEL: REMOVE   R: ROTATE","G: COPY BUILDING UNDER CURSOR","1-9: SELECT BUILDING   TAB: NEXT","E: SELECT RECIPE   Z: HANDCRAFT","F: FEED MACHINE   I: INVENTORY","T: RESEARCH   M: MAP   P: PAUSE","PAGE 2/4  UP/DOWN: PAGE"},
+    {"RECIPES & PRODUCTION","MINER ON IRON -> FURNACE + COAL.","FURNACE OUTPUT GOES TO THE GREEN HUB.","GEAR = 2 IRON PLATES.","CIRCUIT = 1 IRON + 2 COPPER PLATES.","STEEL = 4 IRON PLATES.","RED PACK = 1 COPPER PLATE + 1 GEAR.","GREEN PACK = 1 CIRCUIT + 1 GEAR.","ROCKET UNIT = 1 STEEL + 2 CIRCUITS.","PRESS E TO PICK A RECIPE; Z TO HANDCRAFT.","PAGE 3/4  UP/DOWN: PAGE"},
+    {"RESEARCH & CONVEYORS","PRESS T, PICK A TECH, THEN FEED THE LAB.","RED/GREEN PACKS ARE CONSUMED BY RESEARCH.","BELT ARROW SHOWS THE ITEM DIRECTION.","POINT MINER AND BELTS TOWARD THE NEXT TILE.","A FURNACE NEEDS ORE AND COAL (UNLESS ELECTRIC).","F: FEED THE SELECTED MACHINE FROM INVENTORY.","G: COPY A BUILDING AND ITS DIRECTION.","IF A BELT IS BACKWARDS, SELECT IT AND PRESS R.","ITEMS MOVE ONE TILE PER BELT STEP.","PAGE 4/4  UP/DOWN: PAGE"}
   };
-  rect(10,6,300,134,RGB(12,26,22));box(10,6,300,134,RGB(90,210,145));
-  txt(16,11,RGB(255,255,255),"CARDPUTER FACTORY - GUIDE");rect(11,19,298,1,RGB(45,105,78));
-  for(int i=0;i<11;i++)txt(16,23+i*10,(i>=8)?RGB(255,225,120):RGB(200,235,215),L[i]);
+  static const char*RU[4][11]={
+    {"ПОСЛЕДНИЙ АВАНПОСТ","Шахтёрская колония замолчала.","Корабль повреждён, экипаж цел,","но снабжение базы остановилось.","Ты — новый инженер автоматизации.","Восстанови производство, открой","исследования и запусти спасательную ракету.","Каждая машина важна. Каждый конвейер тоже.","СТРАНИЦА 1/4  ИСТОРИЯ","ВВЕРХ/ВНИЗ: СТРАНИЦА  ENTER/H: ВЫХОД",""},
+    {"УПРАВЛЕНИЕ","WASD / СТРЕЛКИ: ДВИГАТЬ КУРСОР","SPACE / ENTER: ПОСТАВИТЬ ЗДАНИЕ","ЗАЖАТЬ SPACE + ДВИЖЕНИЕ: ЛИНИЯ ЛЕНТ","X / DEL: УДАЛИТЬ   R: ПОВОРОТ","G: СКОПИРОВАТЬ ЗДАНИЕ ПОД КУРСОРОМ","1-9: ВЫБРАТЬ ЗДАНИЕ   TAB: СЛЕДУЮЩЕЕ","E: РЕЦЕПТ   Z: СОЗДАТЬ ВРУЧНУЮ","F: ЗАГРУЗИТЬ МАШИНУ   I: СКЛАД","T: ИССЛЕДОВАНИЯ   M: КАРТА   P: ПАУЗА","СТРАНИЦА 2/4  ВВЕРХ/ВНИЗ: СТРАНИЦА"},
+    {"РЕЦЕПТЫ И ПРОИЗВОДСТВО","ШАХТА НА ЖЕЛЕЗЕ -> ПЕЧЬ + УГОЛЬ.","ГОТОВЫЕ ЛИСТЫ ИДУТ НА ЗЕЛЁНЫЙ СКЛАД.","ШЕСТЕРНЯ = 2 ЖЕЛЕЗНЫХ ЛИСТА.","СХЕМА = 1 ЖЕЛЕЗНЫЙ + 2 МЕДНЫХ ЛИСТА.","СТАЛЬ = 4 ЖЕЛЕЗНЫХ ЛИСТА.","КРАСНЫЙ ПАКЕТ = МЕДНЫЙ ЛИСТ + ШЕСТЕРНЯ.","ЗЕЛЁНЫЙ ПАКЕТ = СХЕМА + ШЕСТЕРНЯ.","РАКЕТА = 1 СТАЛЬ + 2 СХЕМЫ.","E: ВЫБРАТЬ РЕЦЕПТ, Z: СОЗДАТЬ ВРУЧНУЮ.","СТРАНИЦА 3/4  ВВЕРХ/ВНИЗ: СТРАНИЦА"},
+    {"ИССЛЕДОВАНИЯ И ЛЕНТЫ","НАЖМИ T, ВЫБЕРИ ТЕХНОЛОГИЮ, ЗАГРУЗИ ЛАБУ.","ИССЛЕДОВАНИЕ ПОТРЕБЛЯЕТ КРАСНЫЕ/ЗЕЛЁНЫЕ ПАКЕТЫ.","СТРЕЛКА НА ЛЕНТЕ ПОКАЗЫВАЕТ НАПРАВЛЕНИЕ.","ШАХТА И ЛЕНТЫ ДОЛЖНЫ СМОТРЕТЬ К СЛЕДУЮЩЕЙ КЛЕТКЕ.","ПЕЧИ НУЖНЫ РУДА И УГОЛЬ (КРОМЕ ЭЛЕКТРОПЕЧИ).","F: ЗАГРУЗИТЬ МАШИНУ ИЗ ИНВЕНТАРЯ.","G: СКОПИРОВАТЬ ЗДАНИЕ И ЕГО НАПРАВЛЕНИЕ.","ЕСЛИ ЛЕНТА НАЗАД — ВЫБЕРИ ЕЁ И НАЖМИ R.","ПРЕДМЕТЫ ДВИГАЮТСЯ НА 1 КЛЕТКУ ЗА ШАГ.","СТРАНИЦА 4/4  ВВЕРХ/ВНИЗ: СТРАНИЦА"}
+  };
+  rect(6,5,308,160,RGB(12,26,22));box(6,5,308,160,RGB(90,210,145));
+  const char*(*pages)[11]=lang?RU:EN;const char**L=pages[help_page];
+  txt(13,10,RGB(255,255,255),L[0]);rect(7,19,306,1,RGB(45,105,78));
+  for(int i=1;i<11;i++)if(L[i]&&*L[i])txt(13,23+(i-1)*11,(i==8||i==10)?RGB(255,225,120):RGB(200,235,215),L[i]);
 }
 static void draw_title(void){
   for(int j=0;j<SH;j+=8)for(int i=0;i<SW;i+=8)rect(i,j,8,8,((i+j)/8)&1?RGB(18,26,22):RGB(21,31,25));
@@ -498,14 +505,14 @@ static void draw_title(void){
   rect(36,16,248,106,RGB(12,16,28));box(36,16,248,106,RGB(255,195,70));box(38,18,244,102,RGB(85,100,145));
   txt(126,26,RGB(255,215,75),"CARDPUTER FACTORY");txt(108,35,RGB(135,190,235),"POCKET AUTOMATION SIM V2.0");
   rect(46,44,228,1,RGB(65,80,115));
-  const char*opts[4]={"CONTINUE","NEW GAME","HOW TO PLAY","QUIT"};
-  for(int i=0;i<4;i++){int y=52+i*13;if(i==0&&!has_save)continue;
+  const char*opts[5]={"CONTINUE","NEW GAME","HOW TO PLAY","QUIT",lang?"ЯЗЫК: РУССКИЙ":"LANGUAGE: ENGLISH"};
+  for(int i=0;i<5;i++){int y=48+i*12;if(i==0&&!has_save)continue;
     if(i==smi)rect(60,y-1,200,10,RGB(35,50,82));
     txt(70,y+1,(i==smi)?RGB(255,230,70):RGB(210,220,235),opts[i]);
     if(i==0&&has_save){char sb[40];int dc=0;for(int k=0;k<NT;k++)dc+=preview_save.done[k];
       snprintf(sb,sizeof sb,"%d:%02d  TECH %d/%d",(int)(preview_save.ticks/FPS/60),(int)(preview_save.ticks/FPS%60),dc,NT);
       txt(140,y+1,RGB(120,225,155),sb);}}
-  txt(96,108,RGB(150,165,190),"ARROWS/WS:SELECT  ENTER/SPACE:GO");
+  txt(82,112,RGB(150,165,190),lang?"ENTER: ВЫБРАТЬ  L: ЯЗЫК":"ENTER: SELECT  L: LANGUAGE");
 }
 static void render(void){
   if(screen==SCR_TITLE){draw_title();return;}
@@ -513,11 +520,14 @@ static void render(void){
   draw_cursor((G.cx-G.camx)*TS,(G.cy-G.camy)*TS);
   rect(0,144,SW,26,RGB(13,17,25));rect(0,144,SW,1,RGB(70,84,110));
   char b[128],c[128];
-  snprintf(b,sizeof b,"%d:%s %c  FE:%d CU:%d C:%d S:%d  %s",G.sel,BN[G.sel],"NESW"[G.dir&3],G.inv[IPL],G.inv[CPL],G.inv[COAL],G.inv[STL],paused?"PAUSE":"RUN");
+  if(lang)snprintf(b,sizeof b,"%d:%s %c Ж:%d М:%d У:%d С:%d %s",G.sel,BN[G.sel],"NESW"[G.dir&3],G.inv[IPL],G.inv[CPL],G.inv[COAL],G.inv[STL],paused?"ПАУЗА":"РАБОТА");
+  else snprintf(b,sizeof b,"%d:%s %c  FE:%d CU:%d C:%d S:%d  %s",G.sel,BN[G.sel],"NESW"[G.dir&3],G.inv[IPL],G.inv[CPL],G.inv[COAL],G.inv[STL],paused?"PAUSE":"RUN");
   txt(2,146,RGB(240,244,252),b);info(c,sizeof c,G.cx,G.cy);txt(2,153,RGB(130,200,245),c);
   if(msgt>0)txt(2,160,RGB(255,205,95),msg);
   else if(G.cur>=0){int tot=TECH[G.cur].red+TECH[G.cur].green,got=G.rp_red[G.cur]+G.rp_grn[G.cur];
-    snprintf(b,sizeof b,"TECH:%s %d/%d  H:HELP M:MAP ESC:MENU",TECH[G.cur].name,got,tot);txt(2,160,RGB(115,230,155),b);
+    if(lang)snprintf(b,sizeof b,"ТЕХ:%s %d/%d H:ПОМОЩЬ M:КАРТА ESC:МЕНЮ",TECH[G.cur].name,got,tot);
+    else snprintf(b,sizeof b,"TECH:%s %d/%d  H:HELP M:MAP ESC:MENU",TECH[G.cur].name,got,tot);
+    txt(2,160,RGB(115,230,155),b);
     rect(2,167,SW-4,2,RGB(30,40,55));if(tot>0)rect(2,167,(SW-4)*got/tot,2,RGB(80,225,140));}
   else{const char*hint=objective_hint();txt(2,160,RGB(175,190,210),hint?hint:"T:TECH I:INV M:MAP H:HELP ESC:MENU");}
   if(paused&&screen==SCR_PLAY){rect(110,58,100,24,RGB(12,16,28));box(110,58,100,24,RGB(255,205,85));txt(126,67,RGB(255,220,105),"PAUSED (P)");}
@@ -588,6 +598,9 @@ static const char*user_home(void){
   const char*su=getenv("SUDO_USER");if(geteuid()==0&&su&&*su){struct passwd*pw=getpwnam(su);if(pw&&pw->pw_dir&&*pw->pw_dir)return pw->pw_dir;}
   const char*h=getenv("HOME");return(h&&*h)?h:".";
 }
+static const char*lang_path(void){static char path[512];snprintf(path,sizeof path,"%s/.config/cardputer-factory/lang.cfg",user_home());return path;}
+static void load_language(void){FILE*f=fopen(lang_path(),"r");if(!f)return;int v=fgetc(f);fclose(f);if(v=='1')lang=1;else if(v=='0')lang=0;}
+static void toggle_language(void){lang=!lang;char path[512],dir[512];snprintf(path,sizeof path,"%s",lang_path());snprintf(dir,sizeof dir,"%s",path);char*q=strrchr(dir,'/');if(q){*q='\0';for(char*z=dir+1;*z;z++)if(*z=='/'){*z='\0';mkdir(dir,0755);*z='/';}mkdir(dir,0755);}FILE*f=fopen(path,"w");if(f){fprintf(f,"%d\n",lang);fclose(f);if(geteuid()==0&&getenv("SUDO_USER")){struct passwd*pw=getpwnam(getenv("SUDO_USER"));if(pw)chown(path,pw->pw_uid,pw->pw_gid);}}}
 static const char*save_path(void){const char*p=getenv("CZF_SAVE");if(p&&*p)return p;static char path[512];snprintf(path,sizeof path,"%s/.local/share/cardputer-factory/factory.sav",user_home());return path;}
 static void save(void){
   if(screen==SCR_TITLE)return;
@@ -615,9 +628,10 @@ static void step_input(void){
   int ent=edge[KEY_ENTER]||edge[KEY_SPACE];
   if(G.launched&&!winseen&&screen==SCR_PLAY){if(ent)winseen=1;return;}
   if(screen==SCR_TITLE){
-    int min_opt=has_save?0:1;if(smi<min_opt)smi=min_opt;if(md==0&&smi>min_opt)smi--;if(md==2&&smi<3)smi++;
-    if(ent){if(smi==0&&has_save){load();screen=SCR_PLAY;msgf("WELCOME BACK!");}else if(smi==1){newgame();screen=SCR_PLAY;msgf("PRESS H FOR HELP");}
-      else if(smi==2){prev_screen=SCR_TITLE;screen=SCR_HELP;}else if(smi==3)run=0;}
+    int min_opt=has_save?0:1;if(smi<min_opt)smi=min_opt;if(md==0&&smi>min_opt)smi--;if(md==2&&smi<4)smi++;
+    if(edge[KEY_L])toggle_language();
+    if(ent){if(smi==0&&has_save){load();screen=SCR_PLAY;msgf("WELCOME BACK!");}else if(smi==1){newgame();screen=SCR_PLAY;prev_screen=SCR_PLAY;help_page=0;screen=SCR_HELP;msgf("PRESS H FOR HELP");}
+      else if(smi==2){prev_screen=SCR_TITLE;help_page=0;screen=SCR_HELP;}else if(smi==3)run=0;else if(smi==4)toggle_language();}
     if(edge[KEY_Q]||edge[KEY_ESC])run=0;
     return;
   }
@@ -654,16 +668,19 @@ static void step_input(void){
     if(ent){G.cx=mapx;G.cy=mapy;screen=SCR_PLAY;}if(edge[KEY_M]||edge[KEY_ESC])screen=SCR_PLAY;return;
   }
   if(screen==SCR_MENU){
-    if(md==0&&smi>0){smi--;new_confirm=0;}if(md==2&&smi<6){smi++;new_confirm=0;}
+    if(md==0&&smi>0){smi--;new_confirm=0;}if(md==2&&smi<7){smi++;new_confirm=0;}
     if(ent){switch(smi){
       case 0:screen=SCR_PLAY;break;case 1:save();screen=SCR_PLAY;break;
       case 2:if(load())msgf("SAVE LOADED");else msgf("NO SAVE FOUND");screen=SCR_PLAY;break;
       case 3:screen=SCR_TECH;break;case 4:mapx=G.cx;mapy=G.cy;screen=SCR_MAP;break;
-      case 5:if(!new_confirm)new_confirm=1;else{newgame();new_confirm=0;screen=SCR_PLAY;msgf("NEW WORLD CREATED");}break;
-      case 6:run=0;break;}}
+      case 5:if(!new_confirm)new_confirm=1;else{newgame();new_confirm=0;screen=SCR_PLAY;help_page=0;prev_screen=SCR_PLAY;screen=SCR_HELP;msgf("NEW WORLD CREATED");}break;
+      case 6:toggle_language();break;
+      case 7:run=0;break;}}
     if(edge[KEY_ESC]){new_confirm=0;screen=SCR_PLAY;}return;
   }
-  if(screen==SCR_HELP){if(edge[KEY_H]||edge[KEY_ESC]||ent)screen=prev_screen;return;}
+  if(screen==SCR_HELP){if(md==0&&help_page>0)help_page--;if(md==2&&help_page<3)help_page++;
+    if(edge[KEY_H]||edge[KEY_ESC]||ent)screen=prev_screen;
+    return;}
 
   int pd=down[KEY_SPACE]||down[KEY_ENTER],re=edge[KEY_X]||edge[KEY_BACKSPACE]||edge[KEY_DELETE],rd=down[KEY_X]||down[KEY_BACKSPACE]||down[KEY_DELETE];
   for(int k=KEY_1;k<=KEY_9;k++)if(edge[k])G.sel=k-KEY_1+1;
@@ -674,7 +691,7 @@ static void step_input(void){
   if(rep(KEY_F))feed(G.cx,G.cy);
   if(edge[KEY_G])pipette(G.cx,G.cy);
   if(edge[KEY_T]){screen=SCR_TECH;return;}if(edge[KEY_I]){screen=SCR_INV;return;}if(edge[KEY_M]){mapx=G.cx;mapy=G.cy;screen=SCR_MAP;return;}
-  if(edge[KEY_H]){prev_screen=SCR_PLAY;screen=SCR_HELP;return;}if(edge[KEY_ESC]){smi=0;new_confirm=0;screen=SCR_MENU;return;}
+  if(edge[KEY_H]){prev_screen=SCR_PLAY;help_page=0;screen=SCR_HELP;return;}if(edge[KEY_L]){toggle_language();msgf(lang?"РУССКИЙ ЯЗЫК":"ENGLISH LANGUAGE");}if(edge[KEY_ESC]){smi=0;new_confirm=0;screen=SCR_MENU;return;}
   if(edge[KEY_P]){paused=!paused;msgf(paused?"PAUSED":"RESUMED");}if(edge[KEY_F5])save();if(edge[KEY_F9]){if(load())msgf("SAVE LOADED");else msgf("NO SAVE FOUND");}
   if(edge[KEY_Q]){if(qarm>0)run=0;else{qarm=40;msgf("PRESS Q AGAIN TO QUIT");}}if(qarm>0)qarm--;
   if(ent)place(G.cx,G.cy);
@@ -793,7 +810,7 @@ int main(int argc,char**argv){
   signal(SIGINT,onsig);signal(SIGTERM,onsig);signal(SIGHUP,onsig);
   if(fb_open()<0){fprintf(stderr,"cannot open framebuffer (try sudo)\n");return 1;}
   open_inputs();if(!nk){fprintf(stderr,"no keyboard found in /dev/input (try sudo)\n");return 1;}
-  has_save=peek_save(&preview_save);
+  load_language();has_save=peek_save(&preview_save);
   if(argc>1&&!strcmp(argv[1],"--new")){newgame();screen=SCR_PLAY;msgf("PRESS H FOR HELP");}
   else{newgame();screen=SCR_TITLE;smi=has_save?0:1;}
   int64_t next=now_ms();
