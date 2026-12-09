@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - "src/factory.c"
+      - "cardputer_factory_fixed.c"
       - ".github/workflows/build-arm64.yml"
   workflow_dispatch:
 
@@ -23,7 +23,7 @@ jobs:
       - name: Compile ARM64 binary
         run: |
           mkdir -p dist
-          aarch64-linux-gnu-gcc -std=c11 -O2 -Wall -Wextra -Wpedantic -D_FILE_OFFSET_BITS=64 src/factory.c -o dist/cardputer-factory
+          aarch64-linux-gnu-gcc -std=c11 -O2 -Wall -Wextra -Wpedantic -D_FILE_OFFSET_BITS=64 cardputer_factory_fixed.c -o dist/cardputer-factory
           file dist/cardputer-factory
           aarch64-linux-gnu-readelf -h dist/cardputer-factory | grep -E 'Class:|Machine:'
       - name: Build release archive
