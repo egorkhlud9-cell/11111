@@ -746,6 +746,8 @@ static int write_icon_png(const char*path){
   free(raw);free(zbuf);fclose(f);return 0;
 }
 static int copy_file(const char*src,const char*dst,mode_t mode){
+  struct stat ss,ds;
+  if(stat(src,&ss)==0&&stat(dst,&ds)==0&&ss.st_dev==ds.st_dev&&ss.st_ino==ds.st_ino)return chmod(dst,mode);
   FILE*in=fopen(src,"rb");if(!in)return-1;
   FILE*out=fopen(dst,"wb");if(!out){fclose(in);return-1;}
   char buf[8192];size_t n;int ok=1;
