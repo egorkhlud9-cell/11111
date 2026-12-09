@@ -36,9 +36,15 @@ enum{IT_NONE=0,IORE,CORE,COAL,IPL,CPL,STL,GEAR,CIRC,RED,GRN,RKT,NIT};
 enum{RES_NONE=0,RES_IRON=1,RES_COPPER=2,RES_COAL=3};
 enum{B_NONE=0,B_BELT,B_MINER,B_FURN,B_ASM,B_SPLIT,B_BRIDGE,B_LAB,B_HUB,B_SILO,NB};
 
-static const char*ITN[NIT]={"","IRON ORE","COPPER ORE","COAL","IRON PLATE","COPPER PLATE","STEEL","GEAR","CIRCUIT","RED PACK","GREEN PACK","ROCKET UNIT"};
-static const char*ITS[NIT]={"","FE ORE","CU ORE","COAL","FE","CU","STL","GEAR","CIRC","RED","GRN","RKT"};
-static const char*BN[NB]={"","BELT","MINER","FURNACE","ASSEMBLER","SPLITTER","BRIDGE","LAB","HUB","SILO"};
+static const char*ITN_EN[NIT]={"","IRON ORE","COPPER ORE","COAL","IRON PLATE","COPPER PLATE","STEEL","GEAR","CIRCUIT","RED PACK","GREEN PACK","ROCKET UNIT"};
+static const char*ITN_RU[NIT]={"","ЖЕЛЕЗНАЯ РУДА","МЕДНАЯ РУДА","УГОЛЬ","ЖЕЛЕЗНЫЙ ЛИСТ","МЕДНЫЙ ЛИСТ","СТАЛЬ","ШЕСТЕРНЯ","МИКРОСХЕМА","КРАСНЫЙ ПАКЕТ","ЗЕЛЁНЫЙ ПАКЕТ","РАКЕТНЫЙ БЛОК"};
+#define ITN (lang?ITN_RU:ITN_EN)
+static const char*ITS_EN[NIT]={"","FE ORE","CU ORE","COAL","FE","CU","STL","GEAR","CIRC","RED","GRN","RKT"};
+static const char*ITS_RU[NIT]={"","ЖЕЛ.РУДА","МЕД.РУДА","УГОЛЬ","ЖЕЛЕЗО","МЕДЬ","СТАЛЬ","ШЕСТЕРНЯ","СХЕМА","КРАСН.ПАК","ЗЕЛЁН.ПАК","РАКЕТА"};
+#define ITS (lang?ITS_RU:ITS_EN)
+static const char*BN_EN[NB]={"","BELT","MINER","FURNACE","ASSEMBLER","SPLITTER","BRIDGE","LAB","HUB","SILO"};
+static const char*BN_RU[NB]={"","ЛЕНТА","ШАХТА","ПЕЧЬ","СБОРЩИК","ДЕЛИТЕЛЬ","МОСТ","ЛАБА","СКЛАД","РАКЕТА"};
+#define BN (lang?BN_RU:BN_EN)
 static const uint16_t ICOL[NIT]={0,RGB(120,165,220),RGB(225,135,70),RGB(75,78,86),RGB(220,226,238),RGB(250,175,115),RGB(140,185,205),RGB(220,195,95),RGB(45,200,150),RGB(240,60,65),RGB(115,240,75),RGB(235,115,245)};
 
 static const int CI[5]={IPL,CPL,GEAR,CIRC,STL};
@@ -50,12 +56,19 @@ static const Rec REC[NREC]={{IPL,2,0,0,GEAR,20},{IPL,1,CPL,2,CIRC,30},{IPL,4,0,0
 
 #define NT 8
 typedef struct{const char*name,*desc;int red,green;}Tech;
-static const Tech TECH[NT]={
+static const Tech TECH_EN[NT]={
   {"MINER SPEED I","DRILLS +35% FASTER",10,0},{"BELT SPEED I","BELTS +40% FASTER",15,0},
   {"FURNACE SPEED","SMELTING +35% FASTER",20,0},{"ELECTRIC SMELT","NO COAL NEEDED TO SMELT",25,15},
   {"MINER SPEED II","DRILLS +50% FASTER",30,20},{"ASSEMBLER SPEED","CRAFTING +40% FASTER",30,25},
   {"BELT SPEED II","EXPRESS BELTS",40,30},{"ROCKET SILO","UNLOCKS KEY 9: SILO",50,40}
 };
+static const Tech TECH_RU[NT]={
+  {"СКОРОСТЬ ШАХТЫ I","ДОБЫЧА БЫСТРЕЕ НА 35%",10,0},{"СКОРОСТЬ ЛЕНТЫ I","ЛЕНТЫ БЫСТРЕЕ НА 40%",15,0},
+  {"СКОРОСТЬ ПЕЧИ","ПЛАВКА БЫСТРЕЕ НА 35%",20,0},{"ЭЛЕКТРОПЛАВКА","ПЕЧЬ БЕЗ УГЛЯ",25,15},
+  {"СКОРОСТЬ ШАХТЫ II","ДОБЫЧА БЫСТРЕЕ НА 50%",30,20},{"СКОРОСТЬ СБОРЩИКА","СБОРКА БЫСТРЕЕ НА 40%",30,25},
+  {"СКОРОСТЬ ЛЕНТЫ II","ЭКСПРЕСС-ЛЕНТЫ",40,30},{"РАКЕТНАЯ ШАХТА","ОТКРЫВАЕТ ЗДАНИЕ 9",50,40}
+};
+#define TECH (lang?TECH_RU:TECH_EN)
 static const int SREQ[4]={40,40,30,20},SIT[4]={GEAR,CIRC,RKT,GRN};
 
 typedef struct{uint8_t res,bld,dir,item,moved,a,b,buf[2];uint16_t prog,res_amt;}Tile;
@@ -67,14 +80,33 @@ static Game G,preview_save;
 #define TL(x,y) (&G.t[y][x])
 static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
 static int minerIv=28,furnIv=38,beltIv=5,asmPct=100;
-static char msg[80];static int msgt;
+static char msg[160];static int msgt;
 static volatile sig_atomic_t run=1;
 enum{SCR_TITLE=0,SCR_PLAY,SCR_TECH,SCR_REC,SCR_INV,SCR_MAP,SCR_MENU,SCR_HELP};
 static int screen=SCR_PLAY,prev_screen=SCR_PLAY,ri=0,smi=0,ti=0,mapx=MW/2,mapy=MH/2;
+static int lang=0,help_page=0;
 static int paused=0,winseen=0,qarm=0,new_confirm=0,has_save=0;
 static uint32_t autosaved_tick=0;
 
-static void msgf(const char*f,...){va_list a;va_start(a,f);vsnprintf(msg,sizeof msg,f,a);va_end(a);msgt=65;}
+static const char*translate_message(const char*f){
+  static const struct{const char*en,*ru;} t[]={
+    {"NEED %d MORE %s","НЕ ХВАТАЕТ %d %s"},{"MINER MUST BE ON ORE/COAL","ШАХТУ СТАВЬ НА РУДУ ИЛИ УГОЛЬ"},
+    {"OCCUPIED - PRESS X TO REMOVE","ЗАНЯТО - НАЖМИ X ДЛЯ УДАЛЕНИЯ"},{"SILO LOCKED - RESEARCH TECH 8","РАКЕТА ЗАКРЫТА - НУЖНО ИССЛЕДОВАНИЕ 8"},
+    {"CANNOT REMOVE LAST HUB","НЕЛЬЗЯ УДАЛИТЬ ПОСЛЕДНИЙ СКЛАД"},{"DROPPED %s","ПРЕДМЕТ НА ЛЕНТЕ: %s"},
+    {"BELT FULL OR NO ORE/COAL","ЛЕНТА ЗАНЯТА ИЛИ НЕТ РУДЫ/УГЛЯ"},{"F FEEDS FURN/ASM/LAB/SILO","F ЗАГРУЖАЕТ ПЕЧЬ/СБОРЩИК/ЛАБУ/РАКЕТУ"},
+    {"NO NEEDED ITEMS TO FEED","НЕТ ПОДХОДЯЩИХ ПРЕДМЕТОВ ДЛЯ ЗАГРУЗКИ"},{"CRAFTED %dX %s","СОЗДАНО: %d X %s"},
+    {"PICKED %s","ВЫБРАНО: %s"},{"RESEARCH: %s","ИССЛЕДОВАНИЕ: %s"},
+    {"RESEARCHED: %s!","ИССЛЕДОВАНО: %s!"},{"ROCKET LAUNCHED!","РАКЕТА ЗАПУЩЕНА!"},
+    {"PRESS Q AGAIN TO QUIT","НАЖМИ Q ЕЩЁ РАЗ ДЛЯ ВЫХОДА"},{"PAUSED","ПАУЗА"},{"RESUMED","ИГРА ПРОДОЛЖЕНА"},
+    {"SAVE LOADED","СОХРАНЕНИЕ ЗАГРУЖЕНО"},{"NO SAVE FOUND","СОХРАНЕНИЕ НЕ НАЙДЕНО"},
+    {"GAME SAVED","ИГРА СОХРАНЕНА"},{"ALREADY RESEARCHED","УЖЕ ИССЛЕДОВАНО"},
+    {"NEW WORLD CREATED","НОВЫЙ МИР СОЗДАН"},{"WELCOME BACK!","С ВОЗВРАЩЕНИЕМ!"},{"PRESS H FOR HELP","НАЖМИ H ДЛЯ ОБУЧЕНИЯ"}
+  };
+  if(!lang)return f;
+  for(size_t i=0;i<sizeof t/sizeof t[0];i++){if(!strcmp(f,t[i].en))return t[i].ru;}
+  return f;
+}
+static void msgf(const char*f,...){f=translate_message(f);va_list a;va_start(a,f);vsnprintf(msg,sizeof msg,f,a);va_end(a);msgt=65;}
 static uint32_t hsh(int x,int y){uint32_t h=(uint32_t)x*374761393u+(uint32_t)y*668265263u+1013904223u;h=(h^(h>>13))*1274126177u;return h^(h>>16);}
 static void recompute(void){
   minerIv=28-(G.done[0]?8:0)-(G.done[4]?7:0);
@@ -212,6 +244,20 @@ static void pipette(int x,int y){
 }
 static void info(char*o,int n,int x,int y){
   Tile*t=TL(x,y);const char*it=t->item?ITS[t->item]:"-";
+  if(lang){
+    switch(t->bld){
+      case B_BELT:snprintf(o,n,"ЛЕНТА [%c] ПРЕДМЕТ:%s","NESW"[t->dir&3],it);return;
+      case B_MINER:{const char*rn=t->res==1?"ЖЕЛЕЗО":t->res==2?"МЕДЬ":t->res==3?"УГОЛЬ":"ПУСТО";snprintf(o,n,"ШАХТА %s (%u) ВЫХОД:%s",rn,t->res_amt,it);return;}
+      case B_FURN:snprintf(o,n,"ПЕЧЬ ТОПЛИВО:%d ВХОД:%d %s ВЫХ:%s",t->buf[0]+t->buf[1]*10,t->b,t->b?ITS[t->a]:"-",it);return;
+      case B_ASM:{const Rec*r=&REC[t->a%NREC];snprintf(o,n,"СБОРЩИК %s ВХ:%d/%d ВЫХ:%s",ITN[r->out],t->buf[0],t->buf[1],it);return;}
+      case B_SPLIT:snprintf(o,n,"ДЕЛИТЕЛЬ [%c] ПРЕДМЕТ:%s","NESW"[t->dir&3],it);return;
+      case B_BRIDGE:snprintf(o,n,"МОСТ ВЕРТ:%s ГОР:%s",t->item?ITS[t->item]:"-",t->buf[0]?ITS[t->buf[0]]:"-");return;
+      case B_LAB:snprintf(o,n,"ЛАБА КРАСН:%d ЗЕЛ:%d",t->buf[0],t->buf[1]);return;
+      case B_HUB:snprintf(o,n,"СКЛАД: ПРЕДМЕТЫ ИДУТ В ИНВЕНТАРЬ");return;
+      case B_SILO:snprintf(o,n,"РАКЕТА Ж:%d/%d М:%d/%d Ш:%d/%d З:%d/%d",G.silo[0],SREQ[0],G.silo[1],SREQ[1],G.silo[2],SREQ[2],G.silo[3],SREQ[3]);return;
+      default:if(t->res==1)snprintf(o,n,"ЖЕЛЕЗО (%u ОСТАЛОСЬ)",t->res_amt);else if(t->res==2)snprintf(o,n,"МЕДЬ (%u ОСТАЛОСЬ)",t->res_amt);else if(t->res==3)snprintf(o,n,"УГОЛЬ (%u ОСТАЛОСЬ)",t->res_amt);else snprintf(o,n,"ПУСТО (%d,%d)",x,y);return;
+    }
+  }
   switch(t->bld){
     case B_BELT:snprintf(o,n,"BELT [%c] ITEM:%s","NESW"[t->dir&3],t->item?ITN[t->item]:"EMPTY");break;
     case B_MINER:{const char*rn=t->res==1?"IRON":t->res==2?"COPPER":t->res==3?"COAL":"EMPTY";snprintf(o,n,"MINER ON %s(%u) OUT:%s",rn,t->res_amt,it);break;}
@@ -233,9 +279,10 @@ static const char*objective_hint(void){
   int hm=0,hf=0,hl=0;for(int y=0;y<MH;y++)for(int x=0;x<MW;x++){int b=G.t[y][x].bld;if(b==B_MINER)hm=1;if(b==B_FURN)hf=1;if(b==B_LAB)hl=1;}
   if(!hm)return "GOAL: PLACE MINER(2) ON IRON/COAL ORE";
   if(!hf)return "GOAL: ROUTE ORE+COAL TO FURNACE(3) > HUB";
-  if(!hl)return "GOAL: BUILD LAB(7) & PRESS T FOR TECH";
-  if(G.cur<0)return "PRESS T TO START NEXT RESEARCH! (M:MAP)";
-  return NULL;
+  if(!hl)return lang?"ЦЕЛЬ: ПОСТРОЙ ЛАБУ (7) И НАЖМИ T":"GOAL: BUILD LAB(7) & PRESS T FOR TECH";
+  if(G.cur<0)return lang?"ЦЕЛЬ: НАЖМИ T И ВЫБЕРИ ИССЛЕДОВАНИЕ":"PRESS T TO START NEXT RESEARCH! (M:MAP)";
+  if(G.cur==7)return lang?"ЦЕЛЬ: СОБЕРИ ПАКЕТЫ И ОТКРОЙ РАКЕТУ":"GOAL: MAKE PACKS TO UNLOCK THE SILO";
+  return lang?"ЦЕЛЬ: ПОДАВАЙ КРАСНЫЕ/ЗЕЛЁНЫЕ ПАКЕТЫ В ЛАБУ":"GOAL: FEED RED/GREEN PACKS TO THE LAB";
 }
 
 // ---------- drawing ----------
@@ -255,14 +302,57 @@ static const uint8_t FT[][5]={
   {0,0,0,0,0},{1,1,2,4,4},{0,2,0,2,0},{0,0,7,0,0},{0,2,7,2,0},{5,1,2,4,5},{0,0,0,0,2},{2,2,2,0,2},{4,2,1,2,4},
   {2,4,4,4,2},{2,1,1,1,2},{6,4,4,4,6},{3,1,1,1,3},{2,5,2,5,3},{0,0,0,2,4},{0,2,0,2,4},{0,7,0,7,0},{6,1,2,0,2}
 };
+static const uint8_t RUFT[][7]={
+  {0,6,6,6,6,15,9},{0,15,8,8,15,9,15},{0,14,9,9,14,9,15},{0,15,8,8,8,8,8},{0,14,10,10,10,10,31},
+  {0,15,8,8,15,8,15},{10,15,8,8,15,8,15},{0,21,14,14,14,14,21},{0,14,1,1,6,1,15},{0,9,11,11,13,13,9},
+  {12,9,11,11,13,13,9},{0,9,10,12,10,10,9},{0,14,10,10,10,10,26},{0,9,15,15,15,9,9},{0,9,9,9,15,9,9},
+  {0,6,9,9,9,9,6},{0,15,9,9,9,9,9},{0,15,9,15,8,8,8},{0,7,8,8,8,8,7},{0,31,4,4,4,4,4},
+  {0,18,28,12,12,8,24},{0,4,31,21,21,15,4},{0,9,6,6,6,6,9},{0,18,18,18,18,18,31},{0,9,9,9,15,1,1},
+  {0,21,21,21,21,21,31},{0,21,21,21,21,21,31},{0,24,8,14,10,10,14},{0,17,17,29,21,21,25},{0,8,8,8,15,9,15},
+  {0,14,1,7,1,1,14},{0,14,13,13,13,13,10},{0,30,18,14,10,10,18}
+};
+static int ru_index(unsigned cp){
+  if(cp==0x451)cp=0x401;else if(cp>=0x430&&cp<=0x44f)cp-=0x20;
+  if(cp==0x401)return 6;
+  if(cp>=0x410&&cp<=0x42f)return (int)(cp-0x410)+(cp>=0x416?1:0);
+  return -1;
+}
+static const char*translate_static(const char*s){
+  static const struct{const char*en,*ru;} t[]={
+    {"CARDPUTER FACTORY - GUIDE","CARDPUTER FACTORY - СПРАВКА"},{"RESEARCH TREE  ENTER:SELECT  T/ESC:CLOSE","ИССЛЕДОВАНИЯ  ENTER:ВЫБРАТЬ  T/ESC:НАЗАД"},
+    {"SELECT RECIPE  ENTER:SET  Z:CRAFT","РЕЦЕПТЫ  ENTER:ВЫБРАТЬ  Z:СОЗДАТЬ"},{"INVENTORY & CRAFTING   Z:CRAFT1  C:CRAFT5","СКЛАД И КРАФТ  Z:1 ШТ  C:5 ШТ"},
+    {"WORLD MAP (128X128)","КАРТА МИРА (128X128)"},{"CURSOR: %d, %d","КУРСОР: %d, %d"},{"TIME: %d:%02d  BLDG: %u","ВРЕМЯ: %d:%02d  ЗДАНИЙ: %u"},
+    {"TECH DONE: %d/%d","ИССЛЕДОВАНО: %d/%d"},{"WASD/ARROWS: PAN MAP","WASD/СТРЕЛКИ: КАРТА"},{"SPACE/ENTER: JUMP HERE","SPACE/ENTER: ПЕРЕЙТИ"},
+    {"M OR ESC: BACK TO GAME","M ИЛИ ESC: НАЗАД"},{"SYSTEM MENU   ESC:RESUME","МЕНЮ   ESC: ПРОДОЛЖИТЬ"},{"CONTINUE","ПРОДОЛЖИТЬ"},
+    {"NEW GAME","НОВАЯ ИГРА"},{"HOW TO PLAY","ОБУЧЕНИЕ"},{"QUIT","ВЫХОД"},{"ARROWS/WS:SELECT  ENTER/SPACE:GO","СТРЕЛКИ: ВЫБОР  ENTER: ОК"},
+    {"RESUME GAME","ПРОДОЛЖИТЬ"},{"SAVE GAME","СОХРАНИТЬ"},{"LOAD GAME","ЗАГРУЗИТЬ"},{"RESEARCH (T)","ИССЛЕДОВАНИЯ (T)"},
+    {"WORLD MAP (M)","КАРТА МИРА (M)"},{"QUIT GAME","ВЫЙТИ ИЗ ИГРЫ"},{"NEW GAME? ENTER=YES!","НОВАЯ ИГРА? ENTER=ДА!"},
+    {"ALREADY RESEARCHED","УЖЕ ИССЛЕДОВАНО"},{"PAUSED (P)","ПАУЗА (P)"},{"LANGUAGE","ЯЗЫК"},{"PLACE LAB(7) & FEED RED/GREEN PACKS","ПОСТРОЙ ЛАБУ И ПОДАВАЙ ПАКЕТЫ"},
+    {"SETS HANDCRAFT & CURSOR ASSEMBLER","КРАФТ ВРУЧНУЮ И РЕЦЕПТ СБОРЩИКА"},{"1-9:SEL BUILD   E:CYCLE CRAFT   I/ESC:CLOSE","1-9:ЗДАНИЕ E:РЕЦЕПТ I/ESC:НАЗАД"},
+    {"T:TECH I:INV M:MAP H:HELP ESC:MENU","T:ТЕХ I:СКЛАД M:КАРТА H:ПОМОЩЬ ESC:МЕНЮ"},{"H:HELP M:MAP ESC:MENU","H:ПОМОЩЬ M:КАРТА ESC:МЕНЮ"},
+    {"PRESS T TO START NEXT RESEARCH! (M:MAP)","НАЖМИ T ДЛЯ НОВОГО ИССЛЕДОВАНИЯ"},{"GOAL: PLACE MINER(2) ON IRON/COAL ORE","ЦЕЛЬ: ПОСТАВЬ ШАХТУ (2) НА РУДУ"},
+    {"GOAL: ROUTE ORE+COAL TO FURNACE(3) > HUB","ЦЕЛЬ: ВЕДИ РУДУ И УГОЛЬ В ПЕЧЬ (3)"},{"IRON","ЖЕЛЕЗО"},{"COPPER","МЕДЬ"},{"COAL","УГОЛЬ"},
+    {"HUB","СКЛАД"},{"MINER","ШАХТА"},{"FURN","ПЕЧЬ"},{"ASM","СБОРЩИК"},{"LAB","ЛАБА"},{"SILO","РАКЕТА"}
+  };
+  if(!lang)return s;
+  for(size_t i=0;i<sizeof t/sizeof t[0];i++){if(!strcmp(s,t[i].en))return t[i].ru;}
+  return s;
+}
 static void txt(int x,int y,uint16_t c,const char*s){
-  for(;*s;s++){char ch=*s;if(ch>='a'&&ch<='z')ch-=32;const char*p=ch?strchr(GL,ch):0;
-    if(p){int i=(int)(p-GL);for(int r=0;r<5;r++)for(int k=0;k<3;k++)if((FT[i][r]>>(2-k))&1)px(x+k,y+r,c);}
-    x+=4;}
+  s=translate_static(s);
+  for(size_t n=0;s&&s[n];){
+    unsigned char ch=(unsigned char)s[n];
+    if(ch<0x80){char a=(char)ch;if(a>='a'&&a<='z')a-=32;const char*q=strchr(GL,a);
+      if(q){int i=(int)(q-GL);for(int r=0;r<5;r++)for(int k=0;k<3;k++)if((FT[i][r]>>(2-k))&1)px(x+k,y+r,c);}x+=4;n++;continue;}
+    unsigned cp=0;size_t adv=1;
+    if((ch&0xE0)==0xC0&&s[n+1]){cp=((unsigned)(ch&31)<<6)|((unsigned char)s[n+1]&63);adv=2;}
+    else if((ch&0xF0)==0xE0&&s[n+1]&&s[n+2]){cp=((unsigned)(ch&15)<<12)|(((unsigned char)s[n+1]&63)<<6)|((unsigned char)s[n+2]&63);adv=3;}
+    int idx=ru_index(cp);if(idx>=0){for(int rr=0;rr<7;rr++)for(int k=0;k<5;k++)if((RUFT[idx][rr]>>(4-k))&1)px(x+k,y+rr,c);}else{box(x,y+1,4,5,c);}x+=6;n+=adv;
+  }
 }
 static void draw_item_dot(int sx,int sy,int it){
-  rect(sx,sy,4,4,ICOL[it]);
-  if(it==COAL){box(sx,sy,4,4,RGB(145,150,165));rect(sx+1,sy+1,2,2,RGB(35,38,45));}
+  rect(sx,sy,6,6,ICOL[it]);
+  if(it==COAL){box(sx,sy,6,6,RGB(145,150,165));rect(sx+1,sy+1,4,4,RGB(35,38,45));}
   else if(it==RED||it==GRN)px(sx+1,sy,RGB(255,255,255));
   else if(it==GEAR)px(sx+1,sy+1,RGB(110,90,30));
   else if(it==RKT)px(sx+1,sy+1,RGB(255,255,255));
